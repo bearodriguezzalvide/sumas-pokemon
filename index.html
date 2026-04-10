@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Sumas Pokémon</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Sumas Pokémon">
+    <link rel="apple-touch-icon" href="./pokeball.png">
+    <meta name="theme-color" content="#c0392b">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background: linear-gradient(135deg, #fff9c4 0%, #ffcc80 50%, #ffab91 100%);
+            min-height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .screen { display: none; width: 100%; height: 100vh; flex-direction: column; align-items: center; justify-content: center; padding: 16px; gap: 12px; }
+        .screen.active { display: flex; }
+
+        .title {
+            font-size: clamp(1.8em, 5vw, 3em);
+            color: #c0392b;
+            text-shadow: 3px 3px 0 #f39c12, 5px 5px 0 rgba(192,57,43,0.2);
+            text-align: center;
+            line-height: 1.2;
+        }
+
+        .btn-main {
+            background: linear-gradient(135deg, #f39c12, #e74c3c);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 16px 40px;
+            font-size: clamp(1.1em, 3vw, 1.7em);
+            cursor: pointer;
+            font-family: inherit;
+            box-shadow: 0 8px 20px rgba(231,76,60,0.4);
+            transition: transform 0.15s;
+        }
+        .btn-main:active { transform: scale(0.97); }
+
+        /* ---- CONFIG CARD ---- */
+        .config-card {
+            background: rgba(255,255,255,0.75);
+            border-radius: 20px;
+            padding: 14px 18px;
+            width: 100%;
+            max-width: 460px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 4px 15px rgba(231,76,60,0.12);
+        }
+        .cfg-row { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        .cfg-label { font-size: clamp(0.85em, 2vw, 1em); color: #c0392b; white-space: nowrap; }
+        .cfg-input {
+            border: 2px solid #f39c12;
+            border-radius: 12px;
+            padding: 6px 10px;
+            font-size: clamp(0.9em, 2vw, 1.05em);
+            font-family: inherit;
+            color: #c0392b;
+            background: white;
+            width: 130px;
+            text-align: center;
+            outline: none;
+        }
+        .cfg-input:focus { border-color: #e74c3c; }
+        .counter { display: flex; align-items: center; gap: 6px; }
+        .counter span { font-size: clamp(1em, 2.5vw, 1.2em); color: #c0392b; font-weight: bold; min-width: 38px; text-align: center; }
+        .cnt-btn {
+            background: white;
+            border: 3px solid #f39c12;
+            border-radius: 50%;
+            width: 34px; height: 34px;
+            font-size: 1.2em;
+            cursor: pointer;
+            font-family: inherit;
+            color: #c0392b;
+            font-weight: bold;
+            transition: transform 0.12s;
+            display: flex; align-items: center; justify-content: center;
+            padding: 0;
+        }
+        .cnt-btn:active { transform: scale(0.9); }
+
+        /* ---- GAME SCREEN FONT OVERRIDE ---- */
+        #game-screen, #game-screen * {
+            font-family: 'Comic Sans MS', 'Chalkboard SE', cursive;
+        }
+
+        /* ---- SCORE BAR ---- */
+        .score-display {
+            font-size: clamp(0.85em, 2.2vw, 1.1em);
+            color: #c0392b;
+            background: rgba(255,255,255,0.65);
+            padding: 7px 18px;
+            border-radius: 30px;
+            text-align: center;
+            flex: 1;
+        }
+        .timer-secs { font-size: clamp(0.85em, 2vw, 1.05em); color: #c0392b; font-weight: bold; white-space: nowrap; }
+
+        /* ---- TIMER BAR ---- */
+        .timer-bar-wrap { width: 100%; max-width: 420px; height: 13px; background: rgba(255,255,255,0.35); border-radius: 10px; overflow: hidden; }
+        #timer-bar { height: 100%; width: 100%; border-radius: 10px; background: linear-gradient(90deg, #f39c12, #e74c3c); }
+
+        /* ---- PROGRESS BAR ---- */
+        .progress-bar { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; max-width: 520px; }
+        .prog-icon { filter: grayscale(100%) opacity(0.35); transition: filter 0.3s, transform 0.3s; }
+        .prog-icon img { width: clamp(18px, 2.5vw, 26px); height: auto; display: block; }
+        .prog-icon.done { filter: none; animation: pop 0.5s ease; }
+        @keyframes pop { 0% { transform: scale(0) rotate(-10deg); } 70% { transform: scale(1.4) rotate(5deg); } 100% { transform: scale(1) rotate(0deg); } }
+
+        /* ---- POKEMON SUMA DISPLAY ---- */
+        .suma-display {
+            background: rgba(255,255,255,0.72);
+            border-radius: 28px;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            max-width: 480px;
+            width: 100%;
+            box-shadow: 0 6px 22px rgba(231,76,60,0.12);
+            min-height: 90px;
+            flex-wrap: wrap;
+        }
+        .pokemon-group { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; max-width: 180px; }
+        .pokemon-group img { width: clamp(34px, 5.5vw, 50px); height: clamp(34px, 5.5vw, 50px); object-fit: contain; }
+        .op-sign { font-size: clamp(1.6em, 5vw, 2.5em); color: #c0392b; font-weight: bold; line-height: 1; flex-shrink: 0; }
+
+        /* ---- QUESTION ---- */
+        .question-box {
+            background: rgba(255,255,255,0.72);
+            border-radius: 28px;
+            padding: 10px 32px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(231,76,60,0.12);
+        }
+        .question-label { font-size: clamp(0.8em, 2vw, 1em); color: #e67e22; margin-bottom: 2px; }
+        .question-text  { font-size: clamp(2em, 7vw, 3.2em); color: #c0392b; font-weight: bold; }
+
+        /* ---- ANSWERS ---- */
+        .answers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 380px; }
+        .btn-answer {
+            background: white;
+            border: 4px solid #f39c12;
+            border-radius: 20px;
+            padding: 14px 10px;
+            font-size: clamp(1.6em, 5vw, 2.2em);
+            font-family: inherit;
+            color: #c0392b;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(231,76,60,0.12);
+            transition: transform 0.15s;
+        }
+        .btn-answer:active  { transform: scale(0.96); }
+        .btn-answer:disabled { cursor: default; }
+        .btn-answer.correct { background: #d4f7d4; border-color: #4caf50; color: #2e7d32; }
+        .btn-answer.wrong   { background: #ffd4d4; border-color: #f44336; color: #c62828; }
+
+        /* ---- FEEDBACK ---- */
+        .feedback { font-size: clamp(1em, 3vw, 1.4em); min-height: 34px; text-align: center; font-weight: bold; }
+
+        /* ---- END SCREEN ---- */
+        .final-icons { font-size: clamp(1.6em, 4.5vw, 2.8em); letter-spacing: 3px; text-align: center; word-break: break-all; max-width: 90vw; }
+        .final-score { font-size: clamp(1.1em, 3.5vw, 1.7em); color: #c0392b; background: rgba(255,255,255,0.7); padding: 12px 26px; border-radius: 20px; text-align: center; }
+        .final-msg   { font-size: clamp(0.95em, 2.5vw, 1.25em); color: #c0392b; text-align: center; max-width: 420px; }
+
+        /* ---- FLOATING STARS ---- */
+        .star { position: fixed; pointer-events: none; animation: floatUp linear infinite; opacity: 0; }
+        @keyframes floatUp {
+            0%   { transform: translateY(100vh) rotate(0deg);   opacity: 0; }
+            8%   { opacity: 0.7; }
+            92%  { opacity: 0.7; }
+            100% { transform: translateY(-15vh) rotate(360deg); opacity: 0; }
+        }
+
+        /* ---- SPARKLES ---- */
+        .sparkle-wrap { position: fixed; pointer-events: none; z-index: 999; }
+        .sparkle { position: absolute; animation: burst 0.85s ease-out forwards; }
+        @keyframes burst {
+            0%   { transform: translate(0,0) scale(0); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(1.1); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="stars-bg"></div>
+
+<!-- ========== CONFIG SCREEN ========== -->
+<div id="config-screen" class="screen active">
+    <div style="display:flex;align-items:center;gap:8px;">
+        <img src="./pokeball.png" alt="⚾" style="width:clamp(2em,6vw,4em);height:auto;">
+        <span style="font-size:clamp(1.5em,4vw,2.5em);">✨</span>
+        <img src="./pokeball.png" alt="⚾" style="width:clamp(2em,6vw,4em);height:auto;">
+    </div>
+    <div class="title">Sumas<br>Pokémon</div>
+
+    <div class="config-card">
+        <div class="cfg-row">
+            <span class="cfg-label">👤 Jugador:</span>
+            <input type="text" id="cfg-name" value="Pablo" class="cfg-input">
+        </div>
+        <div class="cfg-row">
+            <span class="cfg-label">🎯 Suma máxima:</span>
+            <div class="counter">
+                <button class="cnt-btn" onclick="changeMax(-1)">−</button>
+                <span id="cfg-max">10</span>
+                <button class="cnt-btn" onclick="changeMax(1)">+</button>
+            </div>
+        </div>
+        <div class="cfg-row">
+            <span class="cfg-label">📝 Operaciones:</span>
+            <div class="counter">
+                <button class="cnt-btn" onclick="changeQ(-5)">−</button>
+                <span id="cfg-q">15</span>
+                <button class="cnt-btn" onclick="changeQ(5)">+</button>
+            </div>
+            <span class="cfg-label">⏱️ Seg/op:</span>
+            <div class="counter">
+                <button class="cnt-btn" onclick="changeSecs(-1)">−</button>
+                <span id="cfg-secs">6</span>
+                <button class="cnt-btn" onclick="changeSecs(1)">+</button>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn-main" onclick="startGame()" style="display:flex;align-items:center;gap:10px;">
+        <img src="./pokeball.png" alt="" style="width:1.4em;height:auto;">
+        ¡Atrapar Pokémon!
+    </button>
+</div>
+
+<!-- ========== GAME SCREEN ========== -->
+<div id="game-screen" class="screen">
+    <div class="progress-bar" id="progress-bar"></div>
+
+    <div style="display:flex; align-items:center; gap:10px; width:100%; max-width:420px;">
+        <div class="score-display">
+            ⚾ <span id="score">0</span> atrapados &nbsp;·&nbsp; P.<span id="q-num">1</span>/<span id="q-total">15</span>
+        </div>
+        <div class="timer-secs">⏱️ <span id="timer-secs">90</span>s</div>
+    </div>
+
+    <div class="timer-bar-wrap"><div id="timer-bar"></div></div>
+
+    <div class="suma-display">
+        <div class="pokemon-group" id="group-a"></div>
+        <div class="op-sign">+</div>
+        <div class="pokemon-group" id="group-b"></div>
+        <div class="op-sign">=</div>
+        <div class="op-sign" style="font-size:clamp(2em,6vw,3em); color:#e67e22;">?</div>
+    </div>
+
+    <div class="question-box">
+        <div class="question-label">¿Cuántos Pokémon hay en total?</div>
+        <div class="question-text" id="question-text">3 + 2 = ?</div>
+    </div>
+
+    <div class="answers-grid">
+        <button class="btn-answer" onclick="checkAnswer(this)">0</button>
+        <button class="btn-answer" onclick="checkAnswer(this)">0</button>
+        <button class="btn-answer" onclick="checkAnswer(this)">0</button>
+        <button class="btn-answer" onclick="checkAnswer(this)">0</button>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+</div>
+
+<!-- ========== END SCREEN ========== -->
+<div id="end-screen" class="screen">
+    <div class="title">¡Pokémon atrapados! 🎉</div>
+    <div class="final-icons" id="final-icons"></div>
+    <div class="final-score"  id="final-score"></div>
+    <div class="final-msg"    id="final-msg"></div>
+    <button class="btn-main" onclick="showScreen('config-screen')">⚾ ¡Jugar de nuevo!</button>
+</div>
+
+<script>
+// ======================================================
+// POKEMON IMAGES
+// ======================================================
+const POKEMON_IMGS = [
+    './pokemon1.png',
+    './pokemon2.png',
+    './pokemon3.png',
+    './pokemon4.png',
+    './pokemon5.png',
+    './pokemon6.png',
+    './pokemon7.png',
+    './pokemon8.png',
+    './pokemon9.png',
+    './pokemon10.png',
+];
+
+// ======================================================
+// GAME STATE + CONFIG
+// ======================================================
+const config = { totalQ: 15, secsPerQ: 6, maxResult: 10 };
+let questions = [], currentQ = 0, score = 0, canAnswer = true;
+let globalTimerInterval = null, globalTimeLeft = 0;
+
+const CHEERS = ['⚡ ¡Atrapado!','🔥 ¡Capturado!','💫 ¡Genial!','🎯 ¡Perfecto!','⚾ ¡Bravo!','🌟 ¡Campeón!','✨ ¡Súper!','💥 ¡Increíble!'];
+
+// ======================================================
+// FLOATING STARS
+// ======================================================
+(function() {
+    const cont = document.getElementById('stars-bg');
+    const emojis = ['⭐','✨','💫','🌟','🔥','⚡'];
+    for (let i = 0; i < 18; i++) {
+        const s = document.createElement('div');
+        s.className = 'star';
+        s.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+        s.style.left = Math.random() * 100 + 'vw';
+        s.style.fontSize = (0.7 + Math.random() * 1.4) + 'em';
+        s.style.animationDuration = (6 + Math.random() * 10) + 's';
+        s.style.animationDelay = -(Math.random() * 12) + 's';
+        cont.appendChild(s);
+    }
+})();
+
+// ======================================================
+// CONFIG UI
+// ======================================================
+function changeMax(d)  { config.maxResult = Math.max(2, Math.min(10, config.maxResult + d)); document.getElementById('cfg-max').textContent = config.maxResult; }
+function changeQ(d)    { config.totalQ    = Math.max(5, Math.min(30, config.totalQ + d));    document.getElementById('cfg-q').textContent   = config.totalQ; }
+function changeSecs(d) { config.secsPerQ  = Math.max(3, Math.min(12, config.secsPerQ + d));  document.getElementById('cfg-secs').textContent = config.secsPerQ; }
+
+// ======================================================
+// UTILS
+// ======================================================
+function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+// ======================================================
+// QUESTION GENERATION
+// ======================================================
+function allQuestions() {
+    const pool = [];
+    for (let a = 1; a <= config.maxResult - 1; a++) {
+        for (let b = 1; b <= config.maxResult - a; b++) {
+            pool.push({ a, b, ans: a + b });
+        }
+    }
+    return pool;
+}
+
+function wrongAnswers(correct) {
+    const offsets = shuffle([-3, -2, -1, 1, 2, 3]);
+    const result = [];
+    for (const off of offsets) {
+        if (result.length >= 3) break;
+        const v = correct + off;
+        if (v > 0) result.push(v);
+    }
+    while (result.length < 3) result.push(correct + result.length + 4);
+    return result;
+}
+
+// ======================================================
+// START GAME
+// ======================================================
+function startGame() {
+    const pool = allQuestions();
+    questions = shuffle(pool).slice(0, config.totalQ);
+    currentQ = 0; score = 0; canAnswer = true;
+
+    document.getElementById('q-total').textContent = questions.length;
+
+    const bar = document.getElementById('progress-bar');
+    bar.innerHTML = '';
+    for (let i = 0; i < questions.length; i++) {
+        const d = document.createElement('div');
+        d.className = 'prog-icon'; d.id = 'prog-' + i;
+        const pb = document.createElement('img'); pb.src = './pokeball.png'; pb.alt = '⚾';
+        d.appendChild(pb);
+        bar.appendChild(d);
+    }
+
+    showScreen('game-screen');
+    startGlobalTimer();
+    loadQuestion();
+}
+
+// ======================================================
+// LOAD QUESTION
+// ======================================================
+function loadQuestion() {
+    const q = questions[currentQ];
+    document.getElementById('question-text').textContent = `${q.a} + ${q.b} = ?`;
+    document.getElementById('q-num').textContent  = currentQ + 1;
+    document.getElementById('score').textContent  = score;
+    document.getElementById('feedback').textContent = '';
+
+    const imgs = shuffle([...POKEMON_IMGS]);
+    const imgA = imgs[0], imgB = imgs[1];
+
+    const groupA = document.getElementById('group-a');
+    const groupB = document.getElementById('group-b');
+    groupA.innerHTML = '';
+    groupB.innerHTML = '';
+    for (let i = 0; i < q.a; i++) {
+        const img = document.createElement('img'); img.src = imgA; img.alt = 'Pokémon'; groupA.appendChild(img);
+    }
+    for (let i = 0; i < q.b; i++) {
+        const img = document.createElement('img'); img.src = imgB; img.alt = 'Pokémon'; groupB.appendChild(img);
+    }
+
+    const options = shuffle([q.ans, ...wrongAnswers(q.ans)]);
+    document.querySelectorAll('.btn-answer').forEach((btn, i) => {
+        btn.textContent = options[i];
+        btn.dataset.val = options[i];
+        btn.className   = 'btn-answer';
+        btn.disabled    = false;
+    });
+
+    canAnswer = true;
+}
+
+// ======================================================
+// CHECK ANSWER
+// ======================================================
+function checkAnswer(btn) {
+    if (!canAnswer) return;
+    canAnswer = false;
+
+    const q   = questions[currentQ];
+    const sel = parseInt(btn.dataset.val);
+    document.querySelectorAll('.btn-answer').forEach(b => b.disabled = true);
+
+    if (sel === q.ans) {
+        btn.classList.add('correct');
+        score++;
+        document.getElementById('feedback').textContent = CHEERS[currentQ % CHEERS.length];
+        document.getElementById('feedback').style.color = '#2e7d32';
+        playMagicSound();
+        setTimeout(() => { document.getElementById('prog-' + currentQ).classList.add('done'); spawnSparkles(); }, 150);
+        setTimeout(advance, 1400);
+    } else {
+        btn.classList.add('wrong');
+        document.querySelectorAll('.btn-answer').forEach(b => { if (parseInt(b.dataset.val) === q.ans) b.classList.add('correct'); });
+        document.getElementById('feedback').textContent = `😤 ¡Escapó! Era el ${q.ans}`;
+        document.getElementById('feedback').style.color = '#c0392b';
+        playErrorSound();
+        setTimeout(advance, 1400);
+    }
+}
+
+function advance() {
+    currentQ++;
+    if (currentQ >= questions.length) endGame();
+    else loadQuestion();
+}
+
+// ======================================================
+// END GAME
+// ======================================================
+function endGame() {
+    stopGlobalTimer();
+    const name = document.getElementById('cfg-name').value.trim() || 'Jugador';
+    const pct  = score / questions.length;
+
+    const fi = document.getElementById('final-icons');
+    fi.innerHTML = score > 0
+        ? Array.from({length: score}, () => `<img src="./pokeball.png" alt="⚾" style="width:clamp(1.4em,3.5vw,2.2em);height:auto;margin:2px;">`).join('')
+        : '😢';
+    document.getElementById('final-score').textContent = `${name}: ${score} de ${questions.length} ⚾`;
+
+    let msg;
+    if (pct === 1)       msg = '¡¡PERFECTO!! ¡Eres el mejor entrenador Pokémon! 👑🌟';
+    else if (pct >= 0.8) msg = '¡Qué bien! ¡Casi los atrapas a todos! 💫';
+    else if (pct >= 0.6) msg = '¡Muy bien! ¡Con un poco más los atrapa todos! 🌈';
+    else if (pct >= 0.4) msg = '¡Sigue practicando! ¡Tú puedes! 🔥';
+    else                 msg = '¡Ánimo! Cada vez lo harás mejor. ⚡';
+    document.getElementById('final-msg').textContent = msg;
+
+    showScreen('end-screen');
+    for (let i = 0; i < 6; i++) setTimeout(spawnSparkles, i * 280);
+}
+
+// ======================================================
+// GLOBAL TIMER
+// ======================================================
+function startGlobalTimer() {
+    clearInterval(globalTimerInterval);
+    globalTimeLeft = questions.length * config.secsPerQ * 1000;
+    updateTimerDisplay();
+    globalTimerInterval = setInterval(() => {
+        globalTimeLeft -= 100;
+        if (globalTimeLeft <= 0) {
+            globalTimeLeft = 0;
+            updateTimerDisplay();
+            clearInterval(globalTimerInterval);
+            globalTimeOut();
+        } else { updateTimerDisplay(); }
+    }, 100);
+}
+
+function stopGlobalTimer() { clearInterval(globalTimerInterval); }
+
+function updateTimerDisplay() {
+    const total = questions.length * config.secsPerQ * 1000;
+    document.getElementById('timer-secs').textContent = Math.ceil(globalTimeLeft / 1000);
+    const pct = (globalTimeLeft / total) * 100;
+    const bar = document.getElementById('timer-bar');
+    bar.style.width = pct + '%';
+    if (pct > 50)      bar.style.background = 'linear-gradient(90deg, #f39c12, #e74c3c)';
+    else if (pct > 20) bar.style.background = 'linear-gradient(90deg, #fb923c, #fbbf24)';
+    else               bar.style.background = 'linear-gradient(90deg, #f44336, #ff6b35)';
+}
+
+function globalTimeOut() {
+    canAnswer = false;
+    document.querySelectorAll('.btn-answer').forEach(b => b.disabled = true);
+    document.getElementById('feedback').textContent = '⏰ ¡Se acabó el tiempo!';
+    document.getElementById('feedback').style.color = '#c62828';
+    playErrorSound();
+    setTimeout(endGame, 1200);
+}
+
+// ======================================================
+// SOUNDS
+// ======================================================
+function playMagicSound() {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [523, 659, 784, 1047, 1319].forEach((freq, i) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.1);
+            gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.1);
+            gain.gain.linearRampToValueAtTime(0.35, ctx.currentTime + i * 0.1 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.55);
+            osc.start(ctx.currentTime + i * 0.1);
+            osc.stop(ctx.currentTime + i * 0.1 + 0.6);
+        });
+    } catch(e) {}
+}
+
+function playErrorSound() {
+    try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [330, 262].forEach((freq, i) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.18);
+            gain.gain.setValueAtTime(0, ctx.currentTime + i * 0.18);
+            gain.gain.linearRampToValueAtTime(0.25, ctx.currentTime + i * 0.18 + 0.04);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.45);
+            osc.start(ctx.currentTime + i * 0.18);
+            osc.stop(ctx.currentTime + i * 0.18 + 0.5);
+        });
+    } catch(e) {}
+}
+
+// ======================================================
+// SPARKLES
+// ======================================================
+function spawnSparkles() {
+    const wrap = document.createElement('div');
+    wrap.className = 'sparkle-wrap';
+    wrap.style.left = (30 + Math.random() * 40) + 'vw';
+    wrap.style.top  = (25 + Math.random() * 40) + 'vh';
+    document.body.appendChild(wrap);
+    const items = ['✨','⭐','🌟','💫','⚾','🔥','⚡'];
+    for (let i = 0; i < 14; i++) {
+        const s = document.createElement('div');
+        s.className = 'sparkle';
+        s.textContent = items[Math.floor(Math.random() * items.length)];
+        const angle = (i / 14) * 360, dist = 70 + Math.random() * 90;
+        s.style.fontSize = (0.9 + Math.random() * 0.8) + 'em';
+        s.style.setProperty('--tx', Math.cos(angle * Math.PI / 180) * dist + 'px');
+        s.style.setProperty('--ty', Math.sin(angle * Math.PI / 180) * dist + 'px');
+        wrap.appendChild(s);
+    }
+    setTimeout(() => wrap.remove(), 1000);
+}
+</script>
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./service-worker.js');
+    }
+</script>
+</body>
+</html>

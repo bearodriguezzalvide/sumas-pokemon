@@ -1,0 +1,16 @@
+{
+  "name": "Sumas Pokémon",
+  "short_name": "Sumas Pokémon",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff9c4",
+  "theme_color": "#c0392b",
+  "icons": [
+    {
+      "src": "./pokeball.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}
